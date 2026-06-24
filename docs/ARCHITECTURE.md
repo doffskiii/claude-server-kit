@@ -172,6 +172,10 @@ CREATE TABLE sync_queue (
 
 If it's 2:30 AM on March 7th, `logical_today` = March 6th. This way late-night work counts as "today" for productivity tracking.
 
+The boundary hour is configurable via `CLAUDE_DAY_BOUNDARY_HOUR` (default `3`).
+
+**Two-layer reliability.** This rule lives in two places on purpose: in the tool code (`calendar/tools.py`) *and* in the prompt (`CLAUDE.md`/`MEMORY.md`). A context compaction can squeeze the prompt rule out, but `get_today()` still returns the right `logical_today` because the logic is in the code. Any rule that must never silently break belongs in both layers.
+
 ## Vault Design
 
 ### Context File Pattern
@@ -257,6 +261,16 @@ Takopi runs an HTTP server on port 9877:
 - `POST /ask/cancel/{id}` — cancel (edits Telegram message)
 
 ## Librarian
+
+### Deterministic Pre-Checks
+
+Before the LLM passes, the librarian runs three read-only, stdlib-only scripts in `librarian/checks/` with `--json` and feeds the parsed results into its prompt as ground truth:
+
+- `link_lint.py` — broken vault `[[wikilinks]]` + memory files orphaned from the index
+- `mcp_drift.py` — `.mcp.json` servers vs `mcp__<name>__*` allowlist in `settings.json` (missing or phantom entries)
+- `infra_check.py` — unexpected public ports, stale cron logs, recent pm2 error tracebacks
+
+Cheap, exact checks (counts, lists, drift booleans) are better computed by code than re-derived by an LLM; the model then spends its budget triaging and proposing fixes. Read-only, so safe on every run. See `librarian/checks/README.md`.
 
 ### Two-Pass Architecture
 
@@ -356,6 +370,52 @@ Brief description.
 - **Focused:** Only loaded when triggered (saves context)
 - **Portable:** Copy a skill folder to share it
 - **Testable:** Each skill has clear inputs and outputs
+
+## Hooks Lifecycle
+
+Hooks are shell scripts the harness runs on lifecycle events (configured in `settings.json`). Unlike skills, they fire automatically — Claude doesn't choose to invoke them. See `templates/hooks/` for the scripts.
+
+### Events → Hooks
+
+```
+UserPromptSubmit   inject-message-timestamp.py   # prepend invisible <message-meta>
+                   memory-reminder.sh            # periodic "scan MEMORY.md" nudge
+                   check-incoming-files.sh        # surface files received via the Telegram bot (Takopi)
+
+SessionStart       context-anchor.sh             # re-inject core rules (esp. after compact)
+(matcher=compact)
+
+PostToolUse        lint-memory.py                # validate edits to memory/*.md
+(Write|Edit)
+```
+
+### How Hook Output Reaches Claude
+
+The wiring differs by event:
+
+- **UserPromptSubmit / SessionStart** — whatever the hook writes to **stdout is appended to the context** for that turn. This is how `inject-message-timestamp.py` smuggles in the `<message-meta>` block and how `context-anchor.sh` re-states the rules.
+- **PostToolUse** — a hook that **exits with code 2** sends its stderr back to Claude as **feedback** (e.g. `lint-memory.py` rejecting a memory edit that stores content instead of a routing pointer). Exit 0 = silent pass.
+
+### Fail-Silent Discipline
+
+Hooks must never break a session. All scripts exit 0 on internal error (missing file, bad parse, no network). The only intentional non-zero is `lint-memory.py` returning exit 2 on a real policy violation — and even that only blocks the offending edit, not the turn.
+
+### Why context-anchor? (Compaction)
+
+When a conversation grows long, the harness **compacts** it — older turns are summarized to free up the context window. Summarization is lossy: the early CLAUDE.md instructions and learned rules are the first thing to get squeezed out, so behavior silently drifts ("the rules leak"). `context-anchor.sh` runs on `SessionStart` with `matcher=compact` and re-injects the core rules via stdout, so the most important constraints survive every compaction.
+
+### Auto-Distill Loop
+
+`scripts/auto-distill.py` turns finished sessions into routing memory. It reads the **delta** of session transcripts since the last run, asks a cheap model (Haiku) to extract durable facts and triggers, and appends them to a topic file (`memory/auto-distilled.md`) in the index-not-storage style. It's **opt-in** (wired via cron, disabled with `CLAUDE_AUTODISTILL_DISABLE`). Anti-loop: it only ever consumes transcripts and writes to its own dedicated file — it never reads what it wrote, so distilled entries can't feed back in and amplify.
+
+### Heartbeat Cron Pattern
+
+Any agent on a timer should gate the model call behind a cheap predicate. `scripts/cron-agent-example.sh` shows the shape:
+
+1. A model-free bash `has_work()` check (a queue file, `git status --porcelain`, a "since last run" diff). If there's nothing to do → `exit 0` without ever waking the model — no more "zombie cron" burning empty sessions.
+2. An explicit `--model` so routine jobs run on a cheap model; escalate only when the task needs it.
+
+The librarian (`librarian/run.sh`) applies the model half of this — `LIBRARIAN_MODEL` (default `sonnet`) passed via `--model`.
 
 ## Git Sync Strategy
 

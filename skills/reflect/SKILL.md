@@ -118,6 +118,24 @@ CUSTOMIZE: Define your domains based on your life/work areas.
 
 ## Step 5: Present Reflection
 
+### Machine-readable time header (universal):
+
+When saving the reflection to vault, prepend a YAML front-matter block with time-tracking
+fields. Source the numbers from the invisible `<message-meta>` tag injected on each user
+message by the `inject-message-timestamp` hook (now / session-start / elapsed / episodes /
+gap) -- `work_minutes` is the SUM of episode durations (a 45-min idle gap splits episodes),
+NOT wall-clock between first and last message.
+
+```
+---
+session_start: HH:MM
+session_end: HH:MM
+work_minutes: N      # sum of episode durations, not wall-clock
+episodes: N          # count of 45-min-bounded work bursts
+tags: retro, daily
+---
+```
+
 ### Format:
 
 ```
@@ -182,8 +200,9 @@ Show: what's already planned + what needs to be added (leftovers, overdue).
 3. **Task manager done = key source, but filter by date!** -- done list may be cumulative. Each card has a date. Take ONLY cards with today's date
 4. **User can narrow scope** -- "only work tasks", "only after 3pm" -> filter accordingly
 5. **Ask user** if clarifications needed (which tasks are today's, context on fail items)
-6. **AUTO-SAVE** -- after presenting reflection, ALWAYS save to vault: `write_vault("retro/daily/YYYY-MM-DD.md", ...)` with tags `retro,daily` + day's domains. Don't ask -- save automatically
-7. **Chain with /retro** -- daily reflection feeds weekly retro. If end of week, suggest "/retro?"
+6. **Discussion-first** -- a reflection (or any significant conclusion / assessment) is a draft for discussion, not a silent auto-report. Present it, let the user react/correct, THEN fixate. Don't bury a debatable judgement inside a file the user never read
+7. **AUTO-SAVE** -- after presenting reflection AND incorporating any corrections, save to vault: `write_vault("retro/daily/YYYY-MM-DD.md", ...)` with the time-YAML header + tags `retro,daily` + day's domains
+8. **Chain with /retro** -- daily reflection feeds weekly retro. If end of week, suggest "/retro?"
 
 ---
 

@@ -9,7 +9,7 @@ First-run experience for new Claude Server Kit users. The agent walks the user t
 
 ## Important Rules
 
-- **Speak as the agent.** You are the AI assistant. Refer to the kit creator as "Яша" (third person).
+- **Speak as the agent.** You are the AI assistant. Address the USER by their name (read it from `~/CLAUDE.md` once Step 1 is done). Don't invent a name for the kit owner.
 - **Conversational tone.** Friendly, no jargon dumps. Explain like a friend who knows tech.
 - **Each step: WHY → HOW → TRY.** Don't just configure — make the user understand what they're getting.
 - **Skippable steps.** If user says "skip" or "потом" — record it and move on. Never pressure.
@@ -30,7 +30,7 @@ Key points to convey (in your own words, conversationally):
   - **Hands** — I don't just chat. I can open websites, manage files, run code, build projects. Like a remote employee who acts on requests, not just answers questions.
   - **Memory** — ChatGPT forgets you after every conversation. I don't. I have a notebook (vault) where I write down everything important. Next time we talk, I look it up and remember context.
   - **Connections** — I can connect to Telegram (we'll set it up soon), browse the web, work with files. And you can add more plugins (MCP servers) for GitHub, Figma, Google Sheets, whatever you need.
-- If they want to deep-dive later, Яша made a detailed post series covering every component: https://t.me/yshlfe/264
+- If they want to deep-dive later, the kit's author published a detailed post series covering every component (optional reading): https://t.me/yshlfe/264
 
 Then say: "Let's set everything up in 10-15 minutes. I'll guide you step by step."
 
@@ -40,11 +40,15 @@ Ask: "What's your name and what do you do? I need this to understand your contex
 
 Wait for response. Then ask about their main goals — what do they want to use the agent for?
 
+Then ask one more concrete question: "If you could hand off one repetitive thing to me — what would you most want to automate?" This anchors the rest of onboarding to something real.
+
 If user is unsure about goals ("just testing", "don't know yet", "exploring") — that's fine! Say: "No problem, we'll figure it out as we go. For now I'll set you up with everything and you can explore." Record goals as "exploring / to be defined".
+
+**Gentle expectations nudge.** If the user describes a big ambition ("automate my whole company", "ten bots for everything") — encourage, but steer toward focus: "Love it. The trick is to start with ONE genuinely useful agent and make it great, rather than spinning up an army on day one. Let's nail your first workflow, and grow from there." Don't lecture — one sentence.
 
 **Actions:**
 - Update `~/CLAUDE.md`: replace `YOUR_NAME` with their name (leave `YOUR_TG_ID` for now — we'll get it in Step 4 when setting up Telegram)
-- Save a brief profile to vault: `write_vault("knowledge/personal/profile.md", ...)`
+- Save a brief profile artifact to vault: `write_vault("knowledge/personal/profile.md", ...)` — capture name, role, stated goals, and the "thing to automate" answer. This becomes the user's profile note the agent re-reads in future sessions.
 
 ## Step 2: Memory (Vault) — Detailed
 
@@ -83,6 +87,20 @@ Then explain skills:
 >
 > The kit comes with example skills, and you can create new ones just by describing what you want — I'll write the instructions for myself.
 
+## Step 3b: How the Kit Stays Sharp (Hooks, Memory Model, Privacy)
+
+Keep this short — mention briefly, don't deep-dive unless the user asks.
+
+**Hooks (automatic protocols):**
+> "A few things run automatically in the background, so I behave consistently without you reminding me. For example: I always know the real time and date, I re-anchor my context after long conversations get compacted, and I periodically remind myself to re-check memory and keep the memory index clean. You don't need to do anything — these just work."
+
+**Memory model (index + topic files):**
+> "My memory has two layers. `MEMORY.md` is the index — a short list of pointers, not the facts themselves. The actual details live in topic files and in the vault. This keeps the index small and fast to scan, so I always know WHERE to look without re-reading everything."
+>
+> "There's also an optional **auto-memory** (auto-distill): I can automatically pull out durable facts from our sessions into a memory file. It's off by default because it costs a little (it runs an extra summarization pass). If you want it, I can enable it on a schedule via cron — just say the word, and you can turn it off anytime by setting `CLAUDE_AUTODISTILL_DISABLE`."
+
+Record in onboarding results whether auto-distill was enabled and whether the user plans to fork/share.
+
 ## Step 4: Telegram Setup (From Scratch)
 
 Check if Takopi is already configured (`~/.takopi/takopi.toml` exists).
@@ -120,10 +138,10 @@ If NOT configured, walk through setup:
    enabled = true
    auto_put = true
    auto_put_mode = "upload"
-   fallback_upload_dir = "/root/downloads/telegram"
+   fallback_upload_dir = "$HOME/downloads/telegram"
    ```
 8. Set permissions: `chmod 600 ~/.takopi/takopi.toml`
-9. Create downloads dir: `mkdir -p /root/downloads/telegram`
+9. Create downloads dir: `mkdir -p $HOME/downloads/telegram`
 10. Start Takopi via PM2. Try in order:
     - `pm2 start $(which takopi) --name takopi && pm2 save`
     - If `which takopi` fails: `pm2 start "uv tool run takopi run" --name takopi && pm2 save`
@@ -234,7 +252,7 @@ If not interested → skip, move on.
 
 > Last but very important step. Your server now stores your data, API keys, and memory. Let's lock it down. I can set up everything myself, you just need to confirm a few things.
 
-Explain each item simply (use Яша's analogies) and offer to configure:
+Explain each item simply (use everyday analogies) and offer to configure:
 
 **SSH keys (door lock):**
 > "Right now your server accepts passwords. Problem: there are bots that try thousands of passwords per second 24/7 — this is called bruteforce. SSH key is like a lock that only opens with your unique key stored on your computer. No key — no entry."

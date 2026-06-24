@@ -22,7 +22,6 @@
       "mcp__brain__get_server_status",
       "mcp__brain__get_server_map",
       "mcp__brain__update_dashboard",
-      "mcp__brain__ask_via_telegram",
       "mcp__brain__send_telegram_question",
       "mcp__brain__check_telegram_answer",
       "mcp__brain__cancel_telegram_question",
@@ -35,6 +34,33 @@
       "mcp__brain__queue_calendar_sync",
       "mcp__context7__resolve-library-id",
       "mcp__context7__query-docs"
+    ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash $HOME/.claude/hooks/check-incoming-files.sh", "timeout": 5000 },
+          { "type": "command", "command": "$HOME/.claude/hooks/inject-message-timestamp.py", "timeout": 3000 },
+          { "type": "command", "command": "bash $HOME/.claude/hooks/memory-reminder.sh", "timeout": 3000 }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          { "type": "command", "command": "bash $HOME/.claude/hooks/context-anchor.sh", "timeout": 3000 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "$HOME/.claude/hooks/lint-memory.py", "timeout": 5000 }
+        ]
+      }
     ]
   }
 }

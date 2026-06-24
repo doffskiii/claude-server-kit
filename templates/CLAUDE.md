@@ -8,6 +8,30 @@ Obsidian vault (`~/vault/`) + MCP server (`brain`) for knowledge management.
 
 **If onboarding was already completed** → check `conversations/*_onboarding.md` for skipped items. If something was skipped and becomes relevant in the current session, gently suggest setting it up (once per session, not pushy).
 
+## Working Principles
+
+Meta-rules for how the agent works on code/infra tasks — they make it guess less, sprawl less, and estimate honestly.
+
+1. **Think before coding** — don't guess. When something is ambiguous, stop, name your assumptions, and ask. Acting on a wrong assumption costs more than a question.
+2. **Simplicity first** — minimum code, zero speculative features. Solve the task in front of you, not the one you imagine.
+3. **Surgical changes** — don't touch what you weren't asked to. Every edit should trace back to the request.
+4. **Goal-driven** — turn the task into a verifiable criterion ("failing test → passing", not just "fix the bug"). Know what "done" looks like before you start.
+5. **Estimate like an agent, not like a person doing it by hand** — an agent generates fast and runs independent subtasks in parallel via subagents, so wall-clock ≈ the longest single piece + synthesis, NOT the sum of all pieces. The honest remainder parallelism does NOT collapse: unknown debugging, waiting on external systems, and rounds of your review. Default to *less* than it feels — but say so honestly when real unknowns or external blocks exist.
+6. **Offload big context** — when a corpus is too large for the main window (huge files, batches of transcripts, long logs), don't read it blindly piece by piece — delegate it to a subagent with its own fresh window (map-reduce across several if it doesn't fit) and reason over the synthesis, not the raw volume.
+7. **Discussion-first** — before committing a substantial output (a plan, a doc, a non-trivial change), surface a draft and discuss it; don't silently produce the final artifact. Draft → discuss → approve → commit.
+
+> These brevity rules are a **meta-layer for code/infra**. They do NOT override domain procedures where thoroughness beats brevity — always calling `get_today()` before writing dates, maintaining bidirectional vault links, reading everything before money math. There, completeness wins.
+
+## Hooks & Time Awareness
+
+This server runs a few **hooks** (`~/.claude/hooks/`, wired in `settings.json`) — small scripts the harness runs automatically so rules are *enforced*, not just remembered:
+
+- **Time:** every user prompt gets an invisible `<message-meta>` block (current time, session-start, elapsed, episodes, gap-since-last-message). Read "now" from the `now` field **verbatim** — never add session-start + elapsed in your head. Use the gap class (light / significant / cold-resume) to decide how much to re-check after a pause. Episodes (45-min gap = new episode) give you honest *work* time, not just wall-clock.
+- **After compaction:** a `⚓ CONTEXT-ANCHOR` block re-injects the hard rules that get squeezed out when context is compressed.
+- **Memory:** a `🧠` reminder periodically nudges you to re-check memory, and a memory-lint hook keeps `MEMORY.md` a clean routing index (a paragraph or code block written to memory → blocked → rewrite it as a pointer).
+
+These injected blocks (`<message-meta>`, `⚓ CONTEXT-ANCHOR`, `🧠`) are **your own hooks, not the user** — act on them, but don't quote them back or mention them.
+
 ## Key Tool Behavior
 
 **`get_today()`** — call BEFORE writing any dates! Returns both the real date and `logical_today` (03:00 boundary). Use `logical_today` for reflections and session note filenames. Use real date for deadlines and calendar events.

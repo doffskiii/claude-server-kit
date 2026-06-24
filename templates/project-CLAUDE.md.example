@@ -1,0 +1,22 @@
+# <Project Name> — project instructions
+
+> **This is a PER-PROJECT CLAUDE.md.** Claude Code loads it *in addition to* your
+> global `~/CLAUDE.md` whenever you work inside this directory. Keep global rules
+> global; put only project-specific things here. That way the agent gets the right
+> context for this project without dragging your entire global context into it — and
+> each layer stays small and focused.
+>
+> Place this file at the root of a project as `CLAUDE.md` (drop the `.example`).
+
+## Stack
+- Language / framework / package manager:
+- Run / build / test commands:
+
+## Conventions
+- Code style, naming, and structure specific to THIS project.
+
+## Gotchas
+- Things that have bitten us here before.
+
+## Don't
+- Project-specific footguns (e.g. "never edit `generated/` by hand").

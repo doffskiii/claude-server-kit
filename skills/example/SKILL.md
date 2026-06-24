@@ -2,6 +2,10 @@
 
 A simple skill that sends files or messages to a Telegram chat via Bot API.
 
+> **Skill from repetition.** Catch yourself doing the same procedure for the 2nd or 3rd
+> time? Stop and codify it into a SKILL.md. A skill turns an ad-hoc habit into a step the
+> agent runs the same way every time — no reminders, no drift.
+
 ## Triggers
 
 User says: "send to telegram", "share to tg", "send me this"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import date, datetime, timedelta
 
 from brain.calendar.db import (
@@ -20,13 +21,26 @@ def _today() -> date:
     return date.today()
 
 
-def _logical_today() -> date:
-    """Logical 'today' with 03:00 MSK boundary.
+def _day_boundary_hour() -> int:
+    """Hour (0-23) at which the logical day rolls over. Default 03:00 local time."""
+    try:
+        h = int(os.environ.get("CLAUDE_DAY_BOUNDARY_HOUR", "3"))
+        return h if 0 <= h <= 23 else 3
+    except ValueError:
+        return 3
 
-    Before 03:00 MSK returns yesterday — for reflections and session notes.
+
+def _logical_today() -> date:
+    """Logical 'today' with a configurable day boundary (default 03:00 local time).
+
+    Before the boundary hour, returns yesterday — so late-night work still counts as
+    the previous day for reflections and session notes. Override the hour with the
+    CLAUDE_DAY_BOUNDARY_HOUR env var. (Two-layer reliability: this rule lives both in
+    the tool here AND in CLAUDE.md/MEMORY.md, so a context compaction that drops the
+    prompt rule can't silently break date handling.)
     """
     now = datetime.now()
-    if now.hour < 3:
+    if now.hour < _day_boundary_hour():
         return (now - timedelta(days=1)).date()
     return now.date()
 
@@ -111,7 +125,7 @@ def calendar_get_today() -> str:
     logical = _logical_today()
     logical_line = ""
     if logical != today:
-        logical_line = f"\n⏰ Логический день (граница 03:00): {_format_date_full(logical)}"
+        logical_line = f"\n⏰ Logical day (boundary {_day_boundary_hour():02d}:00): {_format_date_full(logical)}"
 
     parts = [
         f"Сегодня: {_format_date_full(today)}{logical_line}",

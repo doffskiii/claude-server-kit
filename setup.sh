@@ -23,6 +23,9 @@ HOME_DIR="${HOME:-/root}"
 VAULT_DIR="${HOME_DIR}/vault"
 BRAIN_DIR="${HOME_DIR}/brain"
 CLAUDE_DIR="${HOME_DIR}/.claude"
+# Claude Code names the per-project memory dir after the cwd with "/" → "-"
+# (so ~ as root → "-root", /home/bob → "-home-bob"). Derive it from HOME.
+PROJ_SLUG=$(printf '%s' "$HOME_DIR" | sed 's#/#-#g')
 UV_BIN="${HOME_DIR}/.local/bin/uv"
 
 GREEN='\033[0;32m'
@@ -142,7 +145,7 @@ log "Configuring Claude Code..."
 
 # Create directories
 mkdir -p "$CLAUDE_DIR/skills"
-mkdir -p "$CLAUDE_DIR/projects/-root/memory"
+mkdir -p "$CLAUDE_DIR/projects/$PROJ_SLUG/memory"
 
 # MCP config
 UV_PATH="$UV_BIN"
@@ -176,6 +179,20 @@ else
     warn "~/.claude/settings.json already exists — not overwriting"
 fi
 
+# Hooks (lifecycle protocols referenced by settings.json)
+mkdir -p "$CLAUDE_DIR/hooks"
+for hook in "$REPO_DIR/templates/hooks"/*; do
+    [ -e "$hook" ] || continue
+    hook_name=$(basename "$hook")
+    if [ ! -f "$CLAUDE_DIR/hooks/$hook_name" ]; then
+        cp "$hook" "$CLAUDE_DIR/hooks/$hook_name"
+        chmod +x "$CLAUDE_DIR/hooks/$hook_name"
+        log "Hook '$hook_name' installed to ~/.claude/hooks/"
+    else
+        warn "~/.claude/hooks/$hook_name already exists — skipping"
+    fi
+done
+
 # CLAUDE.md
 if [ ! -f "$HOME_DIR/CLAUDE.md" ]; then
     cp "$REPO_DIR/templates/CLAUDE.md" "$HOME_DIR/CLAUDE.md"
@@ -186,8 +203,8 @@ else
 fi
 
 # Memory template
-if [ ! -f "$CLAUDE_DIR/projects/-root/memory/MEMORY.md" ]; then
-    cp "$REPO_DIR/templates/memory/MEMORY.md" "$CLAUDE_DIR/projects/-root/memory/MEMORY.md"
+if [ ! -f "$CLAUDE_DIR/projects/$PROJ_SLUG/memory/MEMORY.md" ]; then
+    cp "$REPO_DIR/templates/memory/MEMORY.md" "$CLAUDE_DIR/projects/$PROJ_SLUG/memory/MEMORY.md"
     log "Memory template copied"
 fi
 
@@ -248,7 +265,7 @@ uv run python scripts/download_model.py
 # ─────────────────────────────────────────────────
 log "Starting Brain services via PM2..."
 cd "$BRAIN_DIR"
-pm2 start ecosystem.config.cjs
+pm2 start ecosystem.config.cjs 2>/dev/null || pm2 restart ecosystem.config.cjs
 pm2 save
 
 echo ""

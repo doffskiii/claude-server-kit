@@ -11,6 +11,10 @@ uv.lock
 
 # Secrets — NEVER commit these
 .env
+# privacy-audit is our INTERNAL pre-publish check — never ship it with the kit
+scripts/privacy-audit.sh
+scripts/privacy-patterns.local.sh
+scripts/privacy-patterns.example.sh
 *.key
 *.pem
 *-webhook.json

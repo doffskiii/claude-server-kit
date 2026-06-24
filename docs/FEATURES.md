@@ -275,7 +275,95 @@ Over time, Claude becomes more aligned with your workflow without you repeating 
 Skills can call MCP tools, read vault files, and even invoke other skills. Examples:
 
 - **`/retro`** — reads Trello done stats → generates reflection → saves to vault → archives week → sends to Telegram
-- **`/reflect`** — gathers from 11 task sources → cross-references session notes → produces daily synthesis
+- **`/reflect`** — gathers from all your task sources → cross-references session notes → produces daily synthesis
 - **`/track`** — analyzes task description → routes to correct system → confirms
 
 **Creating your own:** Copy `skills/example/SKILL.md`, customize triggers and instructions.
+
+## 21. Hooks as Protocols
+
+A rule written in `CLAUDE.md` is a request — Claude may forget it after a context compaction. A rule written as a **lifecycle hook** is code the harness runs itself, every time, no matter what the model remembers.
+
+The kit ships five hooks (wired in `settings.json`, sources in `templates/hooks/`):
+
+| Hook | Lifecycle event | Role |
+|------|-----------------|------|
+| `inject-message-timestamp.py` | UserPromptSubmit | Inject — prepends an invisible `<message-meta>` to every prompt |
+| `check-incoming-files.sh` | UserPromptSubmit | Surface — shows the agent files received via the Telegram bot (path+size) |
+| `memory-reminder.sh` | every Nth prompt | Remind — re-surfaces the memory protocol so it never decays |
+| `context-anchor.sh` | after compaction | Anchor — re-states key context once the window was trimmed |
+| `lint-memory.py` | after Write/Edit to memory | Enforce — blocks commits that violate the memory rules |
+
+**Four roles:** inject/surface (add context — timestamps, received files), remind/anchor (fight decay), enforce (block bad output). Only `lint-memory.py` ever blocks (by exit 2); `check-incoming-files.sh` never filters or blocks — it just surfaces what arrived.
+
+**Fail-silent invariant:** any hook that errors exits `0` and gets out of the way — a broken hook never blocks your session. The one exception is `lint-memory.py`, which exits `2` *only* on a real rule violation (that is the whole point of an enforcer).
+
+**How to enable:** the hooks block is already in `templates/settings.json`. Copy the scripts from `templates/hooks/` and they activate on the matching events.
+
+## 22. Working Principles
+
+`templates/CLAUDE.md` opens with seven meta-rules that shape *how* Claude works before it touches *what* you asked:
+
+1. **Think before coding** — don't guess; on ambiguity, stop and name assumptions.
+2. **Simplicity first** — minimum code, zero speculative features.
+3. **Surgical changes** — don't touch what wasn't asked; every edit traces to the request.
+4. **Goal-driven** — task → a verifiable criterion ("failing test → pass"), not a vague "fix it".
+5. **Estimate like an agent** — parallelize independent work; wall-clock ≈ the longest piece, not the sum.
+6. **Verify, don't assume** — dates, counts, times go through the real tool, never from memory.
+7. **Discussion before fixation** — for substantive output, talk it through and get approval before writing.
+
+**Why a meta-layer?** These are domain-independent. They apply to infra, research, and content alike, and they keep the more detailed domain procedures from being the only thing steering behavior.
+
+## 23. Memory v2 — Index, Not Storage
+
+`MEMORY.md` is reframed from "a place to dump facts" into a **routing index of hooks**. Each line is a trigger plus a pointer: "see word X → read topic-file Y". The actual content (playbooks, incidents, facts) lives in the vault; memory only points at it.
+
+This is backed by two mechanisms:
+
+- **Self-correction protocol** (top of `MEMORY.md`): when you say "you used to remember X", Claude opens the topic file, acknowledges, explains why the hook missed, and patches the hook.
+- **`lint-memory.py` enforcer** (see §21): rejects writes that smell like storage rather than routing — code, PIDs, IPs, raw data, or over-long lines.
+
+**Subagent cross-check:** numbers produced by a subagent are re-checked by a separate audit pass before they are trusted, so a confident-but-wrong subagent can't poison memory.
+
+**Why?** A bloated memory file gets truncated and stops being reliable. A lean index of pointers stays under the line budget and always resolves to fresh vault content.
+
+## 24. Time Awareness
+
+The `inject-message-timestamp.py` hook (see §21) silently prepends a `<message-meta>` block to every user prompt:
+
+```
+<message-meta>now / session-start / elapsed [/ episodes / gap]</message-meta>
+```
+
+- **now** — current timestamp, so Claude never has to guess "what time is it".
+- **elapsed / session-start** — how long this session has run.
+- **episodes** — work chunks split on a 45-minute idle threshold.
+- **gap** — classified silence (active <30m, light-resume 1–2h, cold-resume >12h) so a returning user gets the right amount of re-orientation.
+
+**now-verbatim rule:** when Claude needs the current time, it quotes `now` from the meta block verbatim instead of inventing one.
+
+**Timezone:** set `CLAUDE_TZ` (e.g. `CLAUDE_TZ=Europe/Amsterdam`) to localize the injected timestamps.
+
+## 25. Auto-Distilled Memory
+
+`scripts/auto-distill.py` captures lessons *without* you ever saying "remember this". It reviews recent sessions, distills durable preferences and patterns, and appends them to `memory/auto-distilled.md` — kept separate from the hand-curated `MEMORY.md` so the two never tangle.
+
+- **Opt-in via cron:** it does nothing until you schedule it; nothing runs behind your back by default.
+- **Cost warning:** it spends model tokens to do the distillation, and it tells you so up front.
+- **Kill switch:** set `CLAUDE_AUTODISTILL_DISABLE=1` to turn it off instantly, even if the cron entry exists.
+
+**How to enable:** add the script to your crontab (e.g. nightly). Review `memory/auto-distilled.md` and promote anything valuable into the curated index.
+
+## 26. Secondary Reliability Helpers
+
+A handful of smaller patterns that keep the system honest as it grows.
+
+**Multi-level `CLAUDE.md`.** Claude Code loads your global `~/CLAUDE.md` *plus* a per-project `CLAUDE.md` whenever you work inside that project directory. Keep global rules global and project specifics local, so each layer stays small and the agent only loads the context relevant to where it is. Stub: `templates/project-CLAUDE.md.example`.
+
+**Two-layer reliability.** A critical rule should live in BOTH the tool code AND the prompt (`CLAUDE.md`/`MEMORY.md`), so a context compaction that drops the prompt rule can't silently break behavior. Concrete example already in the kit: the logical-day 03:00 boundary lives in `brain/calendar/tools.py` (`get_today`, configurable via `CLAUDE_DAY_BOUNDARY_HOUR`) *and* in `CLAUDE.md`/`MEMORY.md`. If one layer is squeezed out, the other still holds.
+
+**Heartbeat cron + explicit model.** A scheduled agent should run a cheap bash "is there work?" check *before* spending any model call (no work → exit, don't burn an empty session), and pass an explicit `--model` so routine jobs run on a cheap model rather than the flagship. Template: `scripts/cron-agent-example.sh`. The weekly librarian follows the same pattern — `librarian/run.sh` takes `LIBRARIAN_MODEL` (defaults to `sonnet`) via `--model`.
+
+**Librarian deterministic checks.** `librarian/checks/` holds three read-only, stdlib-only pre-check scripts the weekly librarian runs (with `--json`) before its LLM pass: `link_lint.py` (broken vault links + memory orphans), `mcp_drift.py` (`.mcp.json` vs `settings.json` allowlist drift), `infra_check.py` (unexpected public ports, stale crons, pm2 error logs). Cheap exact checks are better done by code than by an LLM; the model then triages findings instead of recomputing them. See `librarian/checks/README.md`.
+
+**Self-audit as methodology.** You can ask the agent to audit the system itself: fan out read-only subagents across layers (infra / vault / memory / skills+cron / MCP / security / cost) into a deduplicated backlog. Cheap to run, and it surfaces debt before it bites.

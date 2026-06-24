@@ -22,6 +22,10 @@ SEND_SCRIPT="/path/to/send-notification.sh"
 LOG_FILE="${STATE_DIR}/last-run.log"
 REPORT_FILE="${STATE_DIR}/last-report.md"
 DATE=$(date +%Y-%m-%d)
+# Run the audit on a right-sized model (not the flagship) — override with LIBRARIAN_MODEL.
+# For cron agents that may have nothing to do, gate the model call behind a cheap
+# "is there work?" predicate first — see scripts/cron-agent-example.sh.
+LIBRARIAN_MODEL="${LIBRARIAN_MODEL:-sonnet}"
 
 log() { echo "[librarian] $(date '+%H:%M:%S') $*" | tee -a "$LOG_FILE"; }
 
@@ -44,6 +48,7 @@ log "Starting audit..."
 # CUSTOMIZE: Adjust --allowedTools to match your MCP server tool names.
 # The pattern below uses "mcp__brain__*" -- replace "brain" with your MCP server name.
 REPORT=$(cd /root && env -u CLAUDECODE claude -p \
+    --model "$LIBRARIAN_MODEL" \
     --system-prompt "$(cat "$SYSTEM_PROMPT")" \
     --max-turns 200 \
     --permission-mode default \

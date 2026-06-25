@@ -21,8 +21,9 @@ import os
 import sys
 
 MEM_DIR = os.environ.get("CLAUDE_MEMORY_DIR", "").rstrip("/")
-INDEX_MAX = 180     # MEMORY.md: max chars per line (it's a scannable index)
+INDEX_MAX = int(os.environ.get("CLAUDE_MEMORY_INDEX_MAX", "180"))    # MEMORY.md: max chars per line (raise for keyword-dense tier-2 pointers)
 ADD_LINE_MAX = 230  # a freshly-added line longer than this = content, not a pointer
+CAP_LINES = int(os.environ.get("CLAUDE_MEMORY_CAP_LINES", "200"))    # MEMORY.md total-line ceiling; over → split detail into a domain sub-index
 
 
 def fail(msg: str):
@@ -78,6 +79,13 @@ def main():
                 if len(ln) > INDEX_MAX:
                     fail(f"MEMORY.md: added a {len(ln)}-char line (>{INDEX_MAX}). "
                          f"The index is one short pointer line per topic.")
+        try:
+            total = sum(1 for _ in open(path, encoding="utf-8"))
+        except OSError:
+            total = 0
+        if total > CAP_LINES:
+            fail(f"MEMORY.md has grown to {total} lines (>{CAP_LINES}). "
+                 f"Move detail into a domain sub-index and leave a one-line pointer here.")
         sys.exit(0)
 
     # --- topic files: judge what was just added, not legacy size ---

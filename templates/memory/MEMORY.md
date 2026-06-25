@@ -2,6 +2,8 @@
 
 > **What memory is.** This file is an **index of routing hooks**, not a store. Each entry = a trigger ("when I see X") + a pointer ("read Y"). The detailed content — playbooks, facts, commands, how-we-fixed-X — lives in the vault, NOT here. MEMORY.md is loaded into context every session, so keep it short and scannable.
 
+> **As it grows.** When this index gets long (the `lint-memory.py` hook flags it past the line cap — `CLAUDE_MEMORY_CAP_LINES`, default 200), split it into two tiers: keep always-relevant hooks here (Tier 1), and move domain clusters into `_<domain>-index.md` files this index points to (Tier 2 — loaded only when their trigger matches). Detail always lives in topic files / the vault, never inline here.
+
 ## Self-correction protocol (read every session)
 
 1. **"You knew about X" / "I told you this before"** → open the relevant topic file, acknowledge it, explain why the hook didn't fire, and patch the hook so it fires next time. Fix the routing, don't just apologize.

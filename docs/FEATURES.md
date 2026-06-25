@@ -321,7 +321,7 @@ The kit ships five hooks (wired in `settings.json`, sources in `templates/hooks/
 This is backed by two mechanisms:
 
 - **Self-correction protocol** (top of `MEMORY.md`): when you say "you used to remember X", Claude opens the topic file, acknowledges, explains why the hook missed, and patches the hook.
-- **`lint-memory.py` enforcer** (see §21): rejects writes that smell like storage rather than routing — code, PIDs, IPs, raw data, or over-long lines.
+- **`lint-memory.py` enforcer** (see §21): rejects writes that smell like storage rather than routing — code, PIDs, IPs, raw data, or over-long lines — and flags the index when it grows past its line cap (`CLAUDE_MEMORY_CAP_LINES`, default 200), nudging you to split it into domain sub-indexes.
 
 **Subagent cross-check:** numbers produced by a subagent are re-checked by a separate audit pass before they are trusted, so a confident-but-wrong subagent can't poison memory.
 
